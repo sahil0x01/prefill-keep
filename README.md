@@ -34,12 +34,12 @@ Data lives in the `keep-db` and `keep-media` named volumes. `docker compose down
 
 ## Configuration
 
-Everything is configured with environment variables. Docker Compose reads `.env`; the app itself reads the process environment.
+Everything is configured with environment variables. Docker Compose reads `.env`; the app itself reads the process environment. Use a URL-safe `POSTGRES_PASSWORD` (letters, digits, `-`, `_`, `.`, `~`) because Compose inserts it into the connection string; otherwise set a pre-encoded `DATABASE_URL` for the app.
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `DATABASE_URL` | yes | Postgres connection string. Compose builds it from the `POSTGRES_*` values. |
-| `PUBLIC_BASE_URL` | no | Public origin used in reset links. Defaults to `http://localhost:3000`. HTTPS turns on secure `__Host-` cookies and HSTS. |
+| `PUBLIC_BASE_URL` | no | Public origin used in reset links. Defaults to `http://localhost:3000`. HTTPS turns on secure `__Host-` cookies and HSTS. Set it to the host port if you change `APP_PORT`. |
 | `HOST` / `PORT` | no | Bind address. Compose sets `0.0.0.0:3000`. |
 | `MEDIA_DIR` | no | Local media directory when R2 is not configured. Defaults to `./data/media`. |
 | `RESEND_API_KEY` | no | Enables real password-reset email through Resend. Without it, reset links are logged. |
