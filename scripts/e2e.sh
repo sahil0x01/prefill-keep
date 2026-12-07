@@ -60,6 +60,7 @@ psql_db() {
 echo "== starting $PROJECT on port $PORT"
 # Never let a developer's .env point the disposable stack at another database
 # or at real mail/media providers.
+export POSTGRES_USER=keep POSTGRES_DB=keep
 export POSTGRES_PASSWORD="$DB_PASSWORD"
 export APP_PORT="$PORT"
 export PUBLIC_BASE_URL="$BASE"
@@ -120,6 +121,46 @@ expect_status 200 -b "$JAR" -H 'Accept: application/json' -X POST "$BASE/notes/$
     --data-urlencode "next=/"
 expect_status 200 -b "$JAR" -H 'Accept: application/json' "$BASE/api/notes/$NOTE_ID"
 expect_body '"pinned":true'
+
+echo "== search, labels and note lifecycle"
+expect_status 200 -b "$JAR" "$BASE/labels/$LABEL_ID"
+expect_body "e2e note"
+expect_status 200 -b "$JAR" "$BASE/?q=hello"
+expect_body "e2e note"
+
+expect_status 200 -b "$JAR" -H 'Accept: application/json' -X POST "$BASE/notes/$NOTE_ID/archive" \
+    --data-urlencode "next=/"
+expect_status 200 -b "$JAR" "$BASE/archive"
+expect_body "e2e note"
+expect_status 200 -b "$JAR" "$BASE/"
+if grep -q 'e2e note' "$BODY"; then fail "archived note is still on the home page"; fi
+expect_status 200 -b "$JAR" -H 'Accept: application/json' -X POST "$BASE/notes/$NOTE_ID/archive" \
+    --data-urlencode "next=/"
+expect_status 200 -b "$JAR" "$BASE/"
+expect_body "e2e note"
+
+expect_status 200 -b "$JAR" -H 'Accept: application/json' -X POST "$BASE/notes/$NOTE_ID/trash" \
+    --data-urlencode "next=/"
+expect_status 200 -b "$JAR" "$BASE/trash"
+expect_body "e2e note"
+expect_status 200 -b "$JAR" "$BASE/"
+if grep -q 'e2e note' "$BODY"; then fail "trashed note is still on the home page"; fi
+expect_status 200 -b "$JAR" -H 'Accept: application/json' -X POST "$BASE/notes/$NOTE_ID/restore" \
+    --data-urlencode "next=/trash"
+expect_status 200 -b "$JAR" "$BASE/"
+expect_body "e2e note"
+
+expect_status 200 -b "$JAR" -H 'Accept: application/json' -X POST "$BASE/notes" \
+    --data-urlencode "title=disposable note" \
+    --data-urlencode "content_json=$CONTENT" \
+    --data-urlencode "next=/"
+DISPOSABLE_ID=$(psql_db "SELECT id FROM notes WHERE title = 'disposable note'")
+[ -n "$DISPOSABLE_ID" ] || fail "disposable note was not stored"
+expect_status 200 -b "$JAR" -H 'Accept: application/json' -X POST "$BASE/notes/$DISPOSABLE_ID/trash" \
+    --data-urlencode "next=/"
+expect_status 200 -b "$JAR" -H 'Accept: application/json' -X POST "$BASE/notes/$DISPOSABLE_ID/delete" \
+    --data-urlencode "next=/trash"
+expect_status 404 -b "$JAR" -H 'Accept: application/json' "$BASE/api/notes/$DISPOSABLE_ID"
 
 echo "== media upload and access control"
 printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==' \
