@@ -172,14 +172,13 @@ pub async fn sign_in(cx: &Cx, user_id: Uuid) -> Result<()> {
         .await?;
     let session = session::start(cx).await?;
     let expires_at = DateTime::<Utc>::from(session.expires_at);
-    let result = sqlx::query(
-        "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)",
-    )
-    .bind(session.token_hash.to_vec())
-    .bind(user_id)
-    .bind(expires_at)
-    .execute(db(cx))
-    .await;
+    let result =
+        sqlx::query("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)")
+            .bind(session.token_hash.to_vec())
+            .bind(user_id)
+            .bind(expires_at)
+            .execute(db(cx))
+            .await;
     if result.is_err() {
         let _ = session::stop(cx).await;
     }
@@ -209,8 +208,7 @@ pub fn normalize_email(raw: &str) -> Result<String, AuthError> {
         || local.ends_with('.')
         || local.contains("..")
         || !local.chars().all(|character| {
-            character.is_ascii_alphanumeric()
-                || matches!(character, '.' | '_' | '%' | '+' | '-')
+            character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '%' | '+' | '-')
         })
     {
         return Err(AuthError::InvalidEmail);
@@ -313,12 +311,11 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 async fn is_rate_limited(cx: &Cx, key: &str, window_seconds: i64, max: i64) -> Result<bool> {
-    let row: Option<(i32, DateTime<Utc>)> = sqlx::query_as(
-        "SELECT attempts, window_started_at FROM auth_attempts WHERE key = $1",
-    )
-    .bind(key)
-    .fetch_optional(db(cx))
-    .await?;
+    let row: Option<(i32, DateTime<Utc>)> =
+        sqlx::query_as("SELECT attempts, window_started_at FROM auth_attempts WHERE key = $1")
+            .bind(key)
+            .fetch_optional(db(cx))
+            .await?;
     let Some((attempts, started)) = row else {
         return Ok(false);
     };
@@ -440,16 +437,15 @@ async fn login_user(cx: &Cx, email: &str, password: &str) -> Result<User, AuthEr
         return Err(AuthError::RateLimited);
     }
 
-    let user = sqlx::query_as::<_, User>(
-        "SELECT id, email, password_hash FROM users WHERE email = $1",
-    )
-    .bind(&email)
-    .fetch_optional(db(cx))
-    .await
-    .map_err(|error| {
-        tracing::error!(%error, "could not load the user for sign-in");
-        AuthError::Internal
-    })?;
+    let user =
+        sqlx::query_as::<_, User>("SELECT id, email, password_hash FROM users WHERE email = $1")
+            .bind(&email)
+            .fetch_optional(db(cx))
+            .await
+            .map_err(|error| {
+                tracing::error!(%error, "could not load the user for sign-in");
+                AuthError::Internal
+            })?;
 
     let Some(user) = user else {
         let _ = verify_password(password, dummy_hash()).await;
@@ -478,12 +474,10 @@ async fn login_user(cx: &Cx, email: &str, password: &str) -> Result<User, AuthEr
         return Err(AuthError::InvalidCredentials);
     }
 
-    clear_attempts(cx, &key)
-        .await
-        .map_err(|error| {
-            tracing::error!(%error, "could not clear sign-in attempts");
-            AuthError::Internal
-        })?;
+    clear_attempts(cx, &key).await.map_err(|error| {
+        tracing::error!(%error, "could not clear sign-in attempts");
+        AuthError::Internal
+    })?;
     Ok(user)
 }
 
@@ -849,7 +843,10 @@ async fn valid_reset_token(cx: &Cx, token: &str) -> Result<bool> {
 #[route(POST "/reset-password")]
 pub async fn reset_password(cx: &Cx, Form(form): Form<ResetForm>) -> Result<Response> {
     if !valid_token_format(&form.token) {
-        return Err(reset_error(&form.token, "this reset link is invalid or has expired"));
+        return Err(reset_error(
+            &form.token,
+            "this reset link is invalid or has expired",
+        ));
     }
     if form.password != form.confirm_password {
         return Err(reset_error(&form.token, "those passwords do not match"));
@@ -867,7 +864,10 @@ pub async fn reset_password(cx: &Cx, Form(form): Form<ResetForm>) -> Result<Resp
     .fetch_optional(db(cx))
     .await?;
     let Some((token_id, user_id)) = row else {
-        return Err(reset_error(&form.token, "this reset link is invalid or has expired"));
+        return Err(reset_error(
+            &form.token,
+            "this reset link is invalid or has expired",
+        ));
     };
 
     let password_hash = match hash_password(&form.password).await {
@@ -889,7 +889,10 @@ pub async fn reset_password(cx: &Cx, Form(form): Form<ResetForm>) -> Result<Resp
     .await?;
     if consumed.is_none() {
         transaction.rollback().await?;
-        return Err(reset_error(&form.token, "this reset link is invalid or has expired"));
+        return Err(reset_error(
+            &form.token,
+            "this reset link is invalid or has expired",
+        ));
     }
     sqlx::query("UPDATE users SET password_hash = $1, updated_at = now() WHERE id = $2")
         .bind(password_hash)
@@ -927,9 +930,9 @@ pub async fn logout(cx: &Cx) -> Result<Response> {
 
 fn valid_token_format(token: &str) -> bool {
     token.len() == 43
-        && token
-            .chars()
-            .all(|character| character.is_ascii_alphanumeric() || character == '_' || character == '-')
+        && token.chars().all(|character| {
+            character.is_ascii_alphanumeric() || character == '_' || character == '-'
+        })
 }
 
 fn sha256(bytes: &[u8]) -> [u8; 32] {
@@ -980,7 +983,10 @@ mod tests {
 
     #[test]
     fn normalizes_and_validates_emails() {
-        assert_eq!(normalize_email("  Ada@Example.COM ").unwrap(), "ada@example.com");
+        assert_eq!(
+            normalize_email("  Ada@Example.COM ").unwrap(),
+            "ada@example.com"
+        );
         assert!(normalize_email("not-an-email").is_err());
         assert!(normalize_email("@example.com").is_err());
         assert!(normalize_email("a@localhost").is_err());

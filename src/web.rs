@@ -66,10 +66,7 @@ impl Layer for SecurityHeaders {
                 CONTENT_SECURITY_POLICY,
                 HeaderValue::from_static(CONTENT_SECURITY_POLICY_VALUE),
             );
-            headers.append(
-                X_CONTENT_TYPE_OPTIONS,
-                HeaderValue::from_static("nosniff"),
-            );
+            headers.append(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
             headers.append(X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
             headers.append(
                 REFERRER_POLICY,

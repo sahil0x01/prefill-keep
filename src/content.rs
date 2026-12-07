@@ -52,7 +52,9 @@ pub fn parse_and_validate(input: &str) -> Result<ValidatedContent, ContentError>
 
     let root = value.as_object().ok_or(ContentError::Malformed)?;
     if root.get("type").and_then(Value::as_str) != Some("doc") {
-        return Err(ContentError::Invalid("the note must be a rich text document"));
+        return Err(ContentError::Invalid(
+            "the note must be a rich text document",
+        ));
     }
     let mut normalized = Vec::new();
     if let Some(children) = root.get("content") {
@@ -110,7 +112,15 @@ fn normalize_node(
 
     match node_type {
         "text" => normalize_text_node(node, budget),
-        "paragraph" => normalize_container(node, "paragraph", depth, budget, first_image, attachment_ids, None),
+        "paragraph" => normalize_container(
+            node,
+            "paragraph",
+            depth,
+            budget,
+            first_image,
+            attachment_ids,
+            None,
+        ),
         "heading" => {
             let attrs = node.get("attrs").and_then(Value::as_object);
             let level = attrs
@@ -130,7 +140,15 @@ fn normalize_node(
                 Some(json!({"level": level})),
             )
         }
-        "bulletList" => normalize_container(node, "bulletList", depth, budget, first_image, attachment_ids, None),
+        "bulletList" => normalize_container(
+            node,
+            "bulletList",
+            depth,
+            budget,
+            first_image,
+            attachment_ids,
+            None,
+        ),
         "orderedList" => {
             let start = node
                 .get("attrs")
@@ -151,8 +169,24 @@ fn normalize_node(
                 Some(json!({"start": start})),
             )
         }
-        "listItem" => normalize_container(node, "listItem", depth, budget, first_image, attachment_ids, None),
-        "blockquote" => normalize_container(node, "blockquote", depth, budget, first_image, attachment_ids, None),
+        "listItem" => normalize_container(
+            node,
+            "listItem",
+            depth,
+            budget,
+            first_image,
+            attachment_ids,
+            None,
+        ),
+        "blockquote" => normalize_container(
+            node,
+            "blockquote",
+            depth,
+            budget,
+            first_image,
+            attachment_ids,
+            None,
+        ),
         "codeBlock" => {
             let language = node
                 .get("attrs")
@@ -164,7 +198,15 @@ fn normalize_node(
                 return Err(ContentError::Invalid("the code language is too long"));
             }
             let attrs = (!language.is_empty()).then(|| json!({"language": language}));
-            normalize_container(node, "codeBlock", depth, budget, first_image, attachment_ids, attrs)
+            normalize_container(
+                node,
+                "codeBlock",
+                depth,
+                budget,
+                first_image,
+                attachment_ids,
+                attrs,
+            )
         }
         "hardBreak" => Ok(json!({"type": "hardBreak"})),
         "horizontalRule" => Ok(json!({"type": "horizontalRule"})),
@@ -177,8 +219,9 @@ fn normalize_node(
                 .get("src")
                 .and_then(Value::as_str)
                 .ok_or(ContentError::Invalid("an image is missing its source"))?;
-            let id = attachment_id_from_url(src)
-                .ok_or(ContentError::Invalid("an image must be uploaded to this workspace"))?;
+            let id = attachment_id_from_url(src).ok_or(ContentError::Invalid(
+                "an image must be uploaded to this workspace",
+            ))?;
             attachment_ids.push(id);
             if first_image.is_none() {
                 *first_image = Some(format!("/media/{id}"));
@@ -197,7 +240,9 @@ fn normalize_node(
             }
             Ok(json!({"type": "image", "attrs": image_attrs}))
         }
-        _ => Err(ContentError::Invalid("the note contains an unsupported block")),
+        _ => Err(ContentError::Invalid(
+            "the note contains an unsupported block",
+        )),
     }
 }
 
@@ -286,7 +331,11 @@ fn normalize_text_node(
                         }
                     }));
                 }
-                _ => return Err(ContentError::Invalid("the note uses an unsupported text style")),
+                _ => {
+                    return Err(ContentError::Invalid(
+                        "the note uses an unsupported text style",
+                    ));
+                }
             }
         }
         if !normalized_marks.is_empty() {
@@ -340,7 +389,9 @@ pub fn clean_title(raw: &str) -> Result<String, ContentError> {
     }
     let title = title.trim().to_string();
     if title.chars().count() > 200 {
-        return Err(ContentError::Invalid("the title must be 200 characters or fewer"));
+        return Err(ContentError::Invalid(
+            "the title must be 200 characters or fewer",
+        ));
     }
     Ok(title)
 }
@@ -416,7 +467,9 @@ mod tests {
         ]));
         assert_eq!(
             parse_and_validate(&input),
-            Err(ContentError::Invalid("links may only use http, https or mailto"))
+            Err(ContentError::Invalid(
+                "links may only use http, https or mailto"
+            ))
         );
     }
 
@@ -442,7 +495,10 @@ mod tests {
         ]));
         let valid = parse_and_validate(&input).unwrap();
         assert_eq!(valid.attachment_ids, vec![id]);
-        assert_eq!(valid.cover_image_url.as_deref(), Some(format!("/media/{id}").as_str()));
+        assert_eq!(
+            valid.cover_image_url.as_deref(),
+            Some(format!("/media/{id}").as_str())
+        );
         assert!(!valid.json.to_string().contains("onerror"));
     }
 

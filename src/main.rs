@@ -16,18 +16,16 @@ use std::{env, time::Duration};
 use sqlx::postgres::PgPoolOptions;
 use tracing_subscriber::EnvFilter;
 
-use crate::{
-    auth::purge_auth_records,
-    config::Config,
-    media::MediaStore,
-    state::AppState,
-};
+use crate::{auth::purge_auth_records, config::Config, media::MediaStore, state::AppState};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     dotenvy::dotenv().ok();
 
-    if env::args().skip(1).any(|argument| argument == "--healthcheck") {
+    if env::args()
+        .skip(1)
+        .any(|argument| argument == "--healthcheck")
+    {
         return healthcheck().await;
     }
 

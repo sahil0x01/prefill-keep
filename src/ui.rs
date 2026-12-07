@@ -1,12 +1,12 @@
+use crate::{
+    auth::{current_path, require_user},
+    notes::{self, NoteCard, PageKind},
+};
 use topcoat::{
     Result,
     context::Cx,
     router::{Slot, layout, request::uri},
     view::{View, ViewExt, class, component, view},
-};
-use crate::{
-    auth::{current_path, require_user},
-    notes::{self, NoteCard, PageKind},
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -493,7 +493,13 @@ pub async fn page_header(
 }
 
 #[component]
-pub async fn notes_grid(cx: &Cx, notes: &[NoteCard], kind: PageKind, next: &str, q: &str) -> Result<impl View> {
+pub async fn notes_grid(
+    cx: &Cx,
+    notes: &[NoteCard],
+    kind: PageKind,
+    next: &str,
+    q: &str,
+) -> Result<impl View> {
     let _ = cx;
     Ok(view! {
         if notes.is_empty() {
@@ -505,7 +511,8 @@ pub async fn notes_grid(cx: &Cx, notes: &[NoteCard], kind: PageKind, next: &str,
                 }
             </section>
         }
-    }.boxed())
+    }
+    .boxed())
 }
 
 #[component]
@@ -703,4 +710,3 @@ impl NoteColorClass {
         self.0
     }
 }
-

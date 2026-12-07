@@ -8,13 +8,8 @@ use topcoat::{
     Result,
     context::{Cx, memoize},
     router::{
-        StatusCode,
-        content::Form,
-        error::RouterErrorExt,
-        page, parse_query_params, path_param,
-        request::uri,
-        response::Response,
-        route,
+        StatusCode, content::Form, error::RouterErrorExt, page, parse_query_params, path_param,
+        request::uri, response::Response, route,
     },
     view::{View, view},
 };
@@ -421,7 +416,8 @@ fn parse_submitted_note(pairs: &[(String, String)]) -> Result<SubmittedNote, Str
     let mut label_ids = Vec::new();
     let mut seen = HashSet::new();
     for raw in forms::all(pairs, "labels") {
-        let id = Uuid::parse_str(raw).map_err(|_| "one of those labels is not valid".to_string())?;
+        let id =
+            Uuid::parse_str(raw).map_err(|_| "one of those labels is not valid".to_string())?;
         if seen.insert(id) {
             label_ids.push(id);
         }
@@ -439,7 +435,11 @@ fn parse_submitted_note(pairs: &[(String, String)]) -> Result<SubmittedNote, Str
     })
 }
 
-async fn validate_note_references(cx: &Cx, user_id: Uuid, note: &SubmittedNote) -> Result<(), String> {
+async fn validate_note_references(
+    cx: &Cx,
+    user_id: Uuid,
+    note: &SubmittedNote,
+) -> Result<(), String> {
     if !note.label_ids.is_empty() {
         let owned: Vec<Uuid> =
             sqlx::query_scalar("SELECT id FROM labels WHERE user_id = $1 AND id = ANY($2)")
@@ -457,16 +457,17 @@ async fn validate_note_references(cx: &Cx, user_id: Uuid, note: &SubmittedNote) 
     }
 
     if !note.content.attachment_ids.is_empty() {
-        let count: i64 =
-            sqlx::query_scalar("SELECT COUNT(*) FROM attachments WHERE user_id = $1 AND id = ANY($2)")
-                .bind(user_id)
-                .bind(&note.content.attachment_ids)
-                .fetch_one(db(cx))
-                .await
-                .map_err(|error| {
-                    tracing::error!(%error, "could not validate note attachments");
-                    "that note could not be saved".to_string()
-                })?;
+        let count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM attachments WHERE user_id = $1 AND id = ANY($2)",
+        )
+        .bind(user_id)
+        .bind(&note.content.attachment_ids)
+        .fetch_one(db(cx))
+        .await
+        .map_err(|error| {
+            tracing::error!(%error, "could not validate note attachments");
+            "that note could not be saved".to_string()
+        })?;
         if count != note.content.attachment_ids.len() as i64 {
             return Err("one of those images is no longer available".to_string());
         }
@@ -743,7 +744,11 @@ pub fn current_label_from_path(cx: &Cx, sidebar: &SidebarData) -> Option<Uuid> {
         return None;
     }
     let id = Uuid::parse_str(segments[1]).ok()?;
-    sidebar.labels.iter().any(|label| label.id == id).then_some(id)
+    sidebar
+        .labels
+        .iter()
+        .any(|label| label.id == id)
+        .then_some(id)
 }
 
 #[cfg(test)]
@@ -759,7 +764,10 @@ mod tests {
 
     #[test]
     fn search_patterns_escape_wildcards() {
-        assert_eq!(search_pattern("50%_off\\"), Some("%50\\%\\_off\\\\%".into()));
+        assert_eq!(
+            search_pattern("50%_off\\"),
+            Some("%50\\%\\_off\\\\%".into())
+        );
         assert_eq!(search_pattern(""), None);
     }
 

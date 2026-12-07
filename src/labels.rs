@@ -3,12 +3,7 @@ use sqlx::FromRow;
 use topcoat::{
     Result,
     context::Cx,
-    router::{
-        content::Form,
-        path_param,
-        response::Response,
-        route,
-    },
+    router::{content::Form, path_param, response::Response, route},
 };
 use uuid::Uuid;
 
@@ -158,8 +153,14 @@ mod tests {
 
     #[test]
     fn normalizes_label_names() {
-        assert_eq!(normalize_label_name("  #Work   today ").unwrap(), "Work today");
-        assert_eq!(normalize_label_name("#  ").unwrap_err(), "give the label a name");
+        assert_eq!(
+            normalize_label_name("  #Work   today ").unwrap(),
+            "Work today"
+        );
+        assert_eq!(
+            normalize_label_name("#  ").unwrap_err(),
+            "give the label a name"
+        );
         assert!(normalize_label_name(&"x".repeat(41)).is_err());
     }
 }

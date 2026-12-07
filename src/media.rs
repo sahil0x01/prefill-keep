@@ -1,9 +1,7 @@
 use std::{path::PathBuf, sync::Arc};
 
 use object_store::{
-    ObjectStore, ObjectStoreExt, PutPayload,
-    aws::AmazonS3Builder,
-    path::Path as ObjectPath,
+    ObjectStore, ObjectStoreExt, PutPayload, aws::AmazonS3Builder, path::Path as ObjectPath,
 };
 use uuid::Uuid;
 
@@ -79,7 +77,9 @@ impl MediaStore {
             Backend::Local { dir } => {
                 let path = dir.join(key);
                 let parent = path.parent().ok_or_else(|| {
-                    MediaError::Io(std::io::Error::other("media object has no parent directory"))
+                    MediaError::Io(std::io::Error::other(
+                        "media object has no parent directory",
+                    ))
                 })?;
                 tokio::fs::create_dir_all(parent).await?;
                 let temporary = path.with_extension("uploading");
@@ -108,13 +108,11 @@ impl MediaStore {
 
     pub async fn delete(&self, key: &str) -> Result<(), MediaError> {
         match &self.backend {
-            Backend::Local { dir } => {
-                match tokio::fs::remove_file(dir.join(key)).await {
-                    Ok(()) => Ok(()),
-                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-                    Err(error) => Err(error.into()),
-                }
-            }
+            Backend::Local { dir } => match tokio::fs::remove_file(dir.join(key)).await {
+                Ok(()) => Ok(()),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                Err(error) => Err(error.into()),
+            },
             Backend::R2 { store } => {
                 store.delete(&ObjectPath::from(key)).await?;
                 Ok(())
@@ -187,7 +185,9 @@ pub fn declared_type_matches(declared: Option<&str>, detected: ImageKind) -> boo
         return true;
     }
     match detected {
-        ImageKind::Jpeg => declared == "image/jpeg" || declared == "image/jpg" || declared == "image/pjpeg",
+        ImageKind::Jpeg => {
+            declared == "image/jpeg" || declared == "image/jpg" || declared == "image/pjpeg"
+        }
         _ => declared == detected.content_type(),
     }
 }
@@ -209,10 +209,7 @@ mod tests {
 
     #[test]
     fn detects_supported_images_and_rejects_svg() {
-        assert_eq!(
-            detect_image(b"\x89PNG\r\n\x1a\nrest"),
-            Some(ImageKind::Png)
-        );
+        assert_eq!(detect_image(b"\x89PNG\r\n\x1a\nrest"), Some(ImageKind::Png));
         assert_eq!(detect_image(b"\xff\xd8\xffrest"), Some(ImageKind::Jpeg));
         assert_eq!(detect_image(b"GIF89arest"), Some(ImageKind::Gif));
         assert_eq!(detect_image(b"RIFF1234WEBPrest"), Some(ImageKind::Webp));
@@ -223,7 +220,10 @@ mod tests {
     fn validates_declared_types() {
         assert!(declared_type_matches(Some("image/jpeg"), ImageKind::Jpeg));
         assert!(declared_type_matches(Some("image/jpg"), ImageKind::Jpeg));
-        assert!(!declared_type_matches(Some("image/svg+xml"), ImageKind::Png));
+        assert!(!declared_type_matches(
+            Some("image/svg+xml"),
+            ImageKind::Png
+        ));
         assert!(declared_type_matches(None, ImageKind::Webp));
     }
 

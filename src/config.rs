@@ -79,7 +79,8 @@ impl Config {
             .parse::<u16>()
             .map_err(|error| ConfigError::Invalid("PORT", error.to_string()))?;
 
-        let raw_base = env::var("PUBLIC_BASE_URL").unwrap_or_else(|_| "http://localhost:3000".into());
+        let raw_base =
+            env::var("PUBLIC_BASE_URL").unwrap_or_else(|_| "http://localhost:3000".into());
         let public_base_url = normalize_base_url(&raw_base)?;
         let secure_cookies = public_base_url.starts_with("https://");
 
@@ -123,7 +124,8 @@ impl Config {
 }
 
 fn normalize_base_url(raw: &str) -> Result<String, ConfigError> {
-    let url = Url::parse(raw.trim()).map_err(|error| ConfigError::Invalid("PUBLIC_BASE_URL", error.to_string()))?;
+    let url = Url::parse(raw.trim())
+        .map_err(|error| ConfigError::Invalid("PUBLIC_BASE_URL", error.to_string()))?;
     if !matches!(url.scheme(), "http" | "https") {
         return Err(ConfigError::Invalid(
             "PUBLIC_BASE_URL",
@@ -152,8 +154,12 @@ fn normalize_base_url(raw: &str) -> Result<String, ConfigError> {
 }
 
 fn media_config_from_env() -> Result<MediaConfig, ConfigError> {
-    let account_id = env::var("R2_ACCOUNT_ID").ok().filter(|v| !v.trim().is_empty());
-    let endpoint = env::var("R2_ENDPOINT").ok().filter(|v| !v.trim().is_empty());
+    let account_id = env::var("R2_ACCOUNT_ID")
+        .ok()
+        .filter(|v| !v.trim().is_empty());
+    let endpoint = env::var("R2_ENDPOINT")
+        .ok()
+        .filter(|v| !v.trim().is_empty());
     let bucket = env::var("R2_BUCKET").ok().filter(|v| !v.trim().is_empty());
     let access_key_id = env::var("R2_ACCESS_KEY_ID")
         .ok()
@@ -198,8 +204,7 @@ fn media_config_from_env() -> Result<MediaConfig, ConfigError> {
         endpoint: endpoint.trim_end_matches('/').to_string(),
         bucket: bucket.ok_or(ConfigError::Missing("R2_BUCKET"))?,
         access_key_id: access_key_id.ok_or(ConfigError::Missing("R2_ACCESS_KEY_ID"))?,
-        secret_access_key: secret_access_key
-            .ok_or(ConfigError::Missing("R2_SECRET_ACCESS_KEY"))?,
+        secret_access_key: secret_access_key.ok_or(ConfigError::Missing("R2_SECRET_ACCESS_KEY"))?,
     })
 }
 
