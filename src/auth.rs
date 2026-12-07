@@ -1,7 +1,4 @@
-use std::{
-    sync::OnceLock,
-    time::{Duration, SystemTime},
-};
+use std::{sync::OnceLock, time::Duration};
 
 use argon2::{
     Argon2, PasswordHash, PasswordHasher, PasswordVerifier,
@@ -38,7 +35,6 @@ const LOGIN_WINDOW_SECONDS: i64 = 15 * 60;
 const LOGIN_MAX_ATTEMPTS: i64 = 10;
 const RESET_WINDOW_SECONDS: i64 = 60 * 60;
 const RESET_MAX_ATTEMPTS: i64 = 3;
-const SESSION_DAYS: i64 = 30;
 
 #[derive(Debug, Clone, FromRow)]
 pub struct User {
@@ -83,8 +79,6 @@ pub enum AuthError {
     RateLimited,
     #[error("an account with that email already exists")]
     EmailTaken,
-    #[error("this reset link is invalid or has expired")]
-    InvalidResetToken,
     #[error("authentication is temporarily unavailable")]
     Internal,
 }
@@ -939,7 +933,6 @@ fn other_message(error: &AuthError) -> &'static str {
         AuthError::InvalidCredentials => "the email or password is not correct",
         AuthError::RateLimited => "too many attempts. try again in a little while",
         AuthError::EmailTaken => "an account with that email already exists",
-        AuthError::InvalidResetToken => "this reset link is invalid or has expired",
         AuthError::Internal => "something went wrong. try again",
     }
 }
@@ -965,19 +958,6 @@ pub fn safe_next(next: Option<&str>, fallback: &str) -> String {
     } else {
         next.to_string()
     }
-}
-
-pub fn cleanup_expired_sessions(db: &PgPool) -> Result<(), sqlx::Error> {
-    let _ = db;
-    Ok(())
-}
-
-pub fn session_expiry() -> DateTime<Utc> {
-    Utc::now() + chrono::Duration::days(SESSION_DAYS)
-}
-
-pub fn system_time_from_utc(value: DateTime<Utc>) -> SystemTime {
-    value.into()
 }
 
 #[cfg(test)]
