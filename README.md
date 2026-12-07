@@ -87,12 +87,13 @@ cd ..
 ### Checks
 
 ```sh
-cargo fmt --check
+cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings
 cargo test
+sh scripts/e2e.sh
 ```
 
-The tests cover content sanitisation, password/email validation, label validation, token helpers and URL handling. The end-to-end flows (sign-up, session, notes, labels, uploads, reset) are exercised against a real Postgres during development; see the health endpoint and compose stack for a quick manual check.
+The tests cover content sanitisation, password/email validation, label validation, token helpers and URL handling. `scripts/e2e.sh` builds the image and runs the whole stack in an isolated Compose project on port 3100 with its own volumes, then checks health, assets, sign-up, labels, notes, uploads, ownership, password reset and the container health check. It requires Docker Compose v2, curl and python3, and removes its containers and volumes when it exits.
 
 ## How it is put together
 
