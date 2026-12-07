@@ -32,6 +32,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const editor = new Editor({
     element: contentElement,
+    injectCSS: false,
     extensions: [
       StarterKit.configure({
         heading: { levels: [2, 3] },
