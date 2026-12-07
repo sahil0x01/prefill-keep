@@ -9,7 +9,7 @@ pub const MAX_NODES: usize = 4_000;
 pub const MAX_DEPTH: usize = 32;
 pub const PREVIEW_CHARS: usize = 320;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ValidatedContent {
     pub json: Value,
     pub text: String,

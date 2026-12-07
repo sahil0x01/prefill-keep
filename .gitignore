@@ -1,0 +1,8 @@
+/target
+/.env
+/data
+/frontend/node_modules
+/public/editor.js
+/public/editor.js.map
+.DS_Store
+*.log

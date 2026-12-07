@@ -17,12 +17,11 @@ use topcoat::{
     router::{
         Body, Method,
         content::Form,
-        error::{RouterErrorExt, see_other},
-        query_param::parse_query_params,
+        error::{RouterErrorExt, rewrite, see_other},
+        page, parse_query_params,
         request::uri,
         response::Response,
         route,
-        rewrite,
     },
     session::{self, SessionTokenStore, Token, TokenStore, TokenStoreFuture},
     view::{View, view},
@@ -165,8 +164,8 @@ pub async fn current_user(cx: &Cx) -> Result<Option<User>> {
     Ok(user.map(Into::into))
 }
 
-pub async fn require_user(cx: &Cx) -> Result<&User> {
-    let user = current_user(cx).await?.ok_or_redirect("/login")?;
+pub async fn require_user(cx: &Cx) -> Result<User> {
+    let user = current_user(cx).await?.clone().ok_or_redirect("/login")?;
     Ok(user)
 }
 
@@ -317,7 +316,7 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 async fn is_rate_limited(cx: &Cx, key: &str, window_seconds: i64, max: i64) -> Result<bool> {
-    let row: Option<(i64, DateTime<Utc>)> = sqlx::query_as(
+    let row: Option<(i32, DateTime<Utc>)> = sqlx::query_as(
         "SELECT attempts, window_started_at FROM auth_attempts WHERE key = $1",
     )
     .bind(key)
@@ -329,7 +328,7 @@ async fn is_rate_limited(cx: &Cx, key: &str, window_seconds: i64, max: i64) -> R
     if Utc::now() - started > chrono::Duration::seconds(window_seconds) {
         return Ok(false);
     }
-    Ok(attempts >= max)
+    Ok(i64::from(attempts) >= max)
 }
 
 async fn record_attempt(cx: &Cx, key: &str, window_seconds: i64) -> Result<()> {
@@ -436,7 +435,10 @@ async fn login_user(cx: &Cx, email: &str, password: &str) -> Result<User, AuthEr
     let key = token_key("login", &email);
     if is_rate_limited(cx, &key, LOGIN_WINDOW_SECONDS, LOGIN_MAX_ATTEMPTS)
         .await
-        .map_err(|_| AuthError::Internal)?
+        .map_err(|error| {
+            tracing::error!(%error, "could not check the sign-in rate limit");
+            AuthError::Internal
+        })?
     {
         return Err(AuthError::RateLimited);
     }
@@ -447,29 +449,44 @@ async fn login_user(cx: &Cx, email: &str, password: &str) -> Result<User, AuthEr
     .bind(&email)
     .fetch_optional(db(cx))
     .await
-    .map_err(|_| AuthError::Internal)?;
+    .map_err(|error| {
+        tracing::error!(%error, "could not load the user for sign-in");
+        AuthError::Internal
+    })?;
 
     let Some(user) = user else {
         let _ = verify_password(password, dummy_hash()).await;
         record_attempt(cx, &key, LOGIN_WINDOW_SECONDS)
             .await
-            .map_err(|_| AuthError::Internal)?;
+            .map_err(|error| {
+                tracing::error!(%error, "could not record a sign-in attempt");
+                AuthError::Internal
+            })?;
         return Err(AuthError::InvalidCredentials);
     };
 
     let valid = verify_password(password, &user.password_hash)
         .await
-        .map_err(|_| AuthError::Internal)?;
+        .map_err(|error| {
+            tracing::error!(%error, "could not verify the sign-in password");
+            error
+        })?;
     if !valid {
         record_attempt(cx, &key, LOGIN_WINDOW_SECONDS)
             .await
-            .map_err(|_| AuthError::Internal)?;
+            .map_err(|error| {
+                tracing::error!(%error, "could not record a sign-in attempt");
+                AuthError::Internal
+            })?;
         return Err(AuthError::InvalidCredentials);
     }
 
     clear_attempts(cx, &key)
         .await
-        .map_err(|_| AuthError::Internal)?;
+        .map_err(|error| {
+            tracing::error!(%error, "could not clear sign-in attempts");
+            AuthError::Internal
+        })?;
     Ok(user)
 }
 
@@ -527,7 +544,7 @@ pub async fn login_page(cx: &Cx) -> Result<impl View> {
                 <p class="notice" role="status">"password updated. sign in with your new password."</p>
             }
             if let Some(error) = error {
-                <div class="form-error" role="alert">(error.message)</div>
+                <div class="form-error" role="alert">(error.message.as_str())</div>
             }
             <form class="auth-form" method="post" action="/login">
                 <div class="field">
@@ -603,7 +620,7 @@ pub async fn signup_page(cx: &Cx) -> Result<impl View> {
             <h1 id="auth-title">"create your space."</h1>
             <p class="auth-lede">"one private workspace. no feed, no tracking, no noise."</p>
             if let Some(error) = error {
-                <div class="form-error" role="alert">(error.message)</div>
+                <div class="form-error" role="alert">(error.message.as_str())</div>
             }
             <form class="auth-form" method="post" action="/signup">
                 <div class="field">
@@ -793,7 +810,7 @@ pub async fn reset_page(cx: &Cx) -> Result<impl View> {
             if valid {
                 <p class="auth-lede">"this link works once. after you save, every signed-in device is signed out."</p>
                 if let Some(error) = error {
-                    <div class="form-error" role="alert">(error.message)</div>
+                    <div class="form-error" role="alert">(error.message.as_str())</div>
                 }
                 <form class="auth-form" method="post" action="/reset-password">
                     <input type="hidden" name="token" value=(token)>

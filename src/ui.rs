@@ -232,7 +232,7 @@ pub async fn root_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
                                             aria-current=(if label_active { "page" } else { "false" })
                                         >
                                             <span class="label-hash" aria-hidden="true">"#"</span>
-                                            <span class="label-name">(label.name)</span>
+                                            <span class="label-name">(label.name.as_str())</span>
                                             <span class="label-count">(label.note_count)</span>
                                         </a>
                                     }
@@ -243,7 +243,7 @@ pub async fn root_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
                             <form class="account-form" method="post" action="/logout">
                                 <div class="account-copy">
                                     <span class="mono-label">"signed in as"</span>
-                                    <span class="account-email" title=(user.email.as_str())>(user.email)</span>
+                                    <span class="account-email" title=(user.email.as_str())>(user.email.as_str())</span>
                                 </div>
                                 <button class="icon-button" type="submit" title="sign out" aria-label="sign out">
                                     icon(name: Icon::Logout)
@@ -272,7 +272,7 @@ pub async fn root_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
                 >
                     <form class="composer" id="note-form" method="post" action="/notes" data-editor-form="">
                         <input type="hidden" name="content_json" id="note-content-json" value="">
-                        <input type="hidden" name="next" value=(next)>
+                        <input type="hidden" name="next" value=(next.as_str())>
                         <header class="dialog-head">
                             <div>
                                 <p class="eyebrow" id="note-dialog-title">"new note"</p>
@@ -329,10 +329,10 @@ pub async fn root_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
                                 <div class="label-checks">
                                     for label in &sidebar.labels {
                                         <label class="check-chip">
-                                            <input type="checkbox" name="labels" value=(label.id)>
+                                            <input type="checkbox" name="labels" value=(label.id.to_string())>
                                             <span>
                                                 <span class="label-hash" aria-hidden="true">"#"</span>
-                                                (label.name)
+                                                (label.name.as_str())
                                             </span>
                                         </label>
                                     }
@@ -387,7 +387,7 @@ pub async fn root_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
                         </button>
                     </div>
                     <form class="label-create" method="post" action="/labels" data-label-create="">
-                        <input type="hidden" name="next" value=(next)>
+                        <input type="hidden" name="next" value=(next.as_str())>
                         <label class="visually-hidden" for="new-label-name">"new label name"</label>
                         <input id="new-label-name" name="name" type="text" maxlength="40" placeholder="new label" required="" autocomplete="off">
                         <button class="button button-primary" type="submit">"add"</button>
@@ -402,11 +402,11 @@ pub async fn root_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
                                 <div class="label-manager-row">
                                     <span class="label-manager-name">
                                         <span class="label-hash" aria-hidden="true">"#"</span>
-                                        (label.name)
+                                        (label.name.as_str())
                                     </span>
                                     <span class="label-count">(label.note_count) " "</span>
                                     <form method="post" action=(delete_path) data-label-delete="" data-confirm="delete this label? your notes will stay.">
-                                        <input type="hidden" name="next" value=(next)>
+                                        <input type="hidden" name="next" value=(next.as_str())>
                                         <button class="icon-button icon-button-small" type="submit" aria-label=(format!("delete label {}", label.name)) title="delete label">
                                             icon(name: Icon::Trash)
                                         </button>
@@ -494,16 +494,17 @@ pub async fn page_header(
 
 #[component]
 pub async fn notes_grid(cx: &Cx, notes: &[NoteCard], kind: PageKind, next: &str, q: &str) -> Result<impl View> {
-    if notes.is_empty() {
-        return Ok(empty_state(cx, kind: kind, q: q, next: next).await?.boxed());
-    }
+    let _ = cx;
     Ok(view! {
-        <section class="notes-grid" aria-label="notes">
-            for note in notes {
-                #[key(note.id)]
-                note_card(note: note, kind: kind, next: next)
-            }
-        </section>
+        if notes.is_empty() {
+            empty_state(kind: kind, q: q, next: next)
+        } else {
+            <section class="notes-grid" aria-label="notes">
+                for note in notes {
+                    note_card(note: note, kind: kind, next: next)
+                }
+            </section>
+        }
     }.boxed())
 }
 
@@ -582,11 +583,11 @@ async fn note_card(cx: &Cx, note: &NoteCard, kind: PageKind, next: &str) -> Resu
             <header class="note-head">
                 <h2 class="note-heading">
                     if editable {
-                        <button class="note-open-link" type="button" data-note-open="" data-note-id=(note.id) aria-label=(format!("edit note: {}", title))>
-                            <span class=(display_title_class)>(title)</span>
+                        <button class="note-open-link" type="button" data-note-open="" data-note-id=(note.id.to_string()) aria-label=(format!("edit note: {}", title))>
+                            <span class=(display_title_class)>(title.as_str())</span>
                         </button>
                     } else {
-                        <span class=(display_title_class)>(title)</span>
+                        <span class=(display_title_class)>(title.as_str())</span>
                     }
                 </h2>
                 if kind == PageKind::Notes || kind == PageKind::Label {
@@ -606,16 +607,16 @@ async fn note_card(cx: &Cx, note: &NoteCard, kind: PageKind, next: &str) -> Resu
             </header>
             if let Some(cover) = &note.cover_image_url {
                 if editable {
-                    <button class="note-image-button" type="button" data-note-open="" data-note-id=(note.id) aria-label=(format!("edit note: {}", title))>
-                        <img class="note-image" src=(cover) alt=(format!("image in {}", title)) loading="lazy">
+                    <button class="note-image-button" type="button" data-note-open="" data-note-id=(note.id.to_string()) aria-label=(format!("edit note: {}", title))>
+                        <img class="note-image" src=(cover.as_str()) alt=(format!("image in {}", title)) loading="lazy">
                     </button>
                 } else {
-                    <img class="note-image" src=(cover) alt=(format!("image in {}", title)) loading="lazy">
+                    <img class="note-image" src=(cover.as_str()) alt=(format!("image in {}", title)) loading="lazy">
                 }
             }
             if !preview.is_empty() {
                 if editable {
-                    <button class="note-preview" type="button" data-note-open="" data-note-id=(note.id) aria-label=(format!("edit note: {}", title))>
+                    <button class="note-preview" type="button" data-note-open="" data-note-id=(note.id.to_string()) aria-label=(format!("edit note: {}", title))>
                         <span class="note-preview-text">(preview)</span>
                     </button>
                 } else {
@@ -626,13 +627,13 @@ async fn note_card(cx: &Cx, note: &NoteCard, kind: PageKind, next: &str) -> Resu
                 <div class="note-labels" aria-label="labels">
                     for label in &note.labels.0 {
                         <a class="note-label" href=(format!("/labels/{}", label.id))>
-                            <span aria-hidden="true">"#"</span>(label.name)
+                            <span aria-hidden="true">"#"</span>(label.name.as_str())
                         </a>
                     }
                 </div>
             }
             <footer class="note-foot">
-                <time class="note-time" datetime=(timestamp) title=(timestamp)>(human_time)</time>
+                <time class="note-time" datetime=(timestamp.as_str()) title=(timestamp.as_str())>(human_time)</time>
                 <div class="note-actions">
                     match kind {
                         PageKind::Notes | PageKind::Label => {

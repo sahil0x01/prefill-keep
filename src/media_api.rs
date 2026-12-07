@@ -1,14 +1,9 @@
 use topcoat::{
     Result,
     context::Cx,
-    http::{
-        StatusCode,
-        header::{
-            CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_TYPE, HeaderValue,
-        },
-    },
     router::{
-        Body, BodyLimit,
+        Body, BodyLimit, HeaderValue, StatusCode,
+        header::{CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_TYPE, X_CONTENT_TYPE_OPTIONS},
         content::multipart::Multipart,
         error::{RouterErrorExt, not_found},
         path_param,
@@ -100,7 +95,7 @@ pub async fn upload(cx: &Cx, mut multipart: Multipart) -> Result<Response> {
     .bind(&key)
     .bind(kind.content_type())
     .bind(bytes.len() as i64)
-    .bind(original_name)
+    .bind(original_name.as_deref())
     .execute(db(cx))
     .await;
 
@@ -176,7 +171,7 @@ pub async fn serve(cx: &Cx) -> Result<Response> {
         HeaderValue::from_static("inline"),
     );
     headers.insert(
-        topcoat::http::header::X_CONTENT_TYPE_OPTIONS,
+        X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
     );
     Ok(response)

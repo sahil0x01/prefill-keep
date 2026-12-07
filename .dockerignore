@@ -1,0 +1,13 @@
+.git
+.gitignore
+.env
+.env.example
+target
+data
+frontend/node_modules
+public/editor.js
+public/editor.js.map
+Dockerfile
+docker-compose.yml
+README.md
+LICENSE

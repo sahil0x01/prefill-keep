@@ -7,15 +7,14 @@ use sqlx::{FromRow, types::Json as SqlJson};
 use topcoat::{
     Result,
     context::{Cx, memoize},
-    http::StatusCode,
     router::{
+        StatusCode,
         content::Form,
         error::{RouterErrorExt, not_found},
-        path_param,
-        query_param::parse_query_params,
+        page, parse_query_params, path_param,
         request::uri,
         response::Response,
-        page, route,
+        route,
     },
     view::{View, view},
 };
@@ -28,6 +27,7 @@ use crate::{
     http::{action_error, action_success, json_response, not_found_response},
     labels::{self, LabelChip, NavLabel},
     state::{db, state},
+    ui::{notes_grid, page_header},
 };
 
 path_param!(pub note_id: Uuid else not_found);
@@ -357,11 +357,12 @@ pub async fn label_page(cx: &Cx) -> Result<impl View> {
     let notes = list_active_notes(cx, user.id, &term, Some(id)).await?;
     let next = current_path(cx);
     let search_action = format!("/labels/{id}");
+    let heading = format!("#{}", label.name);
     Ok(view! {
         <div class="page">
             page_header(
                 eyebrow: "label",
-                heading: &format!("#{}", label.name),
+                heading: &heading,
                 count: notes.len(),
                 search_action: &search_action,
                 q: &term,
