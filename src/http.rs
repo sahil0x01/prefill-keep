@@ -8,7 +8,8 @@ use topcoat::{
     router::{
         error::see_other,
         request::headers,
-        response::{IntoResponse, Json, Response},
+        response::{IntoResponse, Response},
+        content::Json,
     },
 };
 
@@ -20,7 +21,7 @@ pub fn accepts_json(cx: &Cx) -> bool {
 }
 
 pub fn json_response(status: StatusCode, body: serde_json::Value) -> Result<Response> {
-    let mut response = (status, Json(body)).into_response()?;
+    let mut response = (status, Json(body)).into_response(cx)?;
     response
         .headers_mut()
         .insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
@@ -34,7 +35,7 @@ pub fn action_success(cx: &Cx, redirect: &str) -> Result<Response> {
             serde_json::json!({ "ok": true, "redirect": redirect }),
         )
     } else {
-        Ok(see_other(redirect).into_response()?)
+        Ok(see_other(redirect).into_response(cx)?)
     }
 }
 
@@ -46,7 +47,7 @@ pub fn action_error(cx: &Cx, message: &str) -> Result<Response> {
         )
     } else {
         let mut response =
-            (StatusCode::UNPROCESSABLE_ENTITY, message.to_string()).into_response()?;
+            (StatusCode::UNPROCESSABLE_ENTITY, message.to_string()).into_response(cx)?;
         response.headers_mut().insert(
             CONTENT_TYPE,
             HeaderValue::from_static("text/plain; charset=utf-8"),
@@ -65,10 +66,6 @@ pub fn not_found_response(cx: &Cx) -> Result<Response> {
             serde_json::json!({ "error": "not found" }),
         )
     } else {
-        Ok((
-            StatusCode::NOT_FOUND,
-            "not found",
-        )
-            .into_response()?)
+        Ok((StatusCode::NOT_FOUND, "not found").into_response(cx)?)
     }
 }
