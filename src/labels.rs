@@ -14,7 +14,7 @@ use topcoat::{
 use uuid::Uuid;
 
 use crate::{
-    auth::{current_path, require_user, safe_next},
+    auth::{require_user, safe_next},
     forms,
     http::{action_error, action_success},
     state::db,
@@ -137,7 +137,10 @@ pub async fn create_label(cx: &Cx, Form(pairs): Form<Vec<(String, String)>>) -> 
 pub async fn delete_label(cx: &Cx, Form(pairs): Form<Vec<(String, String)>>) -> Result<Response> {
     let user = require_user(cx).await?;
     let id = *label_id(cx)?;
-    let next = safe_next(forms::first(&pairs, "next"), &current_path(cx));
+    let mut next = safe_next(forms::first(&pairs, "next"), "/");
+    if next == format!("/labels/{id}") {
+        next = "/".to_string();
+    }
     let deleted: Option<Uuid> =
         sqlx::query_scalar("DELETE FROM labels WHERE id = $1 AND user_id = $2 RETURNING id")
             .bind(id)

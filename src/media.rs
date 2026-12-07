@@ -67,7 +67,15 @@ impl MediaStore {
     }
 
     pub fn is_local(&self) -> bool {
-        matches!(self.backend, Backend::Local { .. })
+        matches!(&self.backend, Backend::Local { .. })
+    }
+
+    pub fn is_not_found(error: &MediaError) -> bool {
+        match error {
+            MediaError::Io(error) => error.kind() == std::io::ErrorKind::NotFound,
+            MediaError::ObjectStore(object_store::Error::NotFound { .. }) => true,
+            _ => false,
+        }
     }
 
     pub async fn put(&self, key: &str, bytes: &[u8]) -> Result<(), MediaError> {
