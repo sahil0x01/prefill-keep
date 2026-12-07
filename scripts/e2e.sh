@@ -69,11 +69,15 @@ export RESEND_API_KEY= MAIL_FROM= MAIL_REPLY_TO=
 export R2_ACCOUNT_ID= R2_ENDPOINT= R2_BUCKET= R2_ACCESS_KEY_ID= R2_SECRET_ACCESS_KEY=
 
 docker compose -p "$PROJECT" down -v --remove-orphans >/dev/null 2>&1 || true
-docker compose -p "$PROJECT" up -d --build --wait || fail "stack did not become ready"
+if ! docker compose -p "$PROJECT" up -d --build --wait > "$TMP/compose-up.log" 2>&1; then
+    cat "$TMP/compose-up.log" >&2
+    fail "stack did not become ready"
+fi
 
 echo "== health and static assets"
 expect_status 200 "$BASE/healthz"
 expect_body '"status":"ok"'
+echo "   health: $(cat "$BODY")"
 curl -sS -D "$HEADERS" -o "$BODY" "$BASE/" || fail "could not load the sign-in page"
 grep -qi '^content-security-policy: .*script-src '\''self'\''' "$HEADERS" || fail "missing CSP"
 grep -qi '^x-frame-options: DENY' "$HEADERS" || fail "missing frame protection"
@@ -81,6 +85,7 @@ expect_status 200 "$BASE/app.css"
 expect_status 200 "$BASE/favicon.svg"
 expect_status 200 "$BASE/editor.js"
 [ "$(wc -c < "$BODY")" -gt 100000 ] || fail "editor bundle looks empty"
+echo "   editor bundle: $(wc -c < "$BODY") bytes"
 
 echo "== sign up"
 expect_status 303 -c "$JAR" -X POST "$BASE/signup" \
@@ -110,6 +115,7 @@ expect_status 200 -b "$JAR" -H 'Accept: application/json' -X POST "$BASE/notes" 
 expect_body '"ok":true'
 NOTE_ID=$(psql_db "SELECT id FROM notes WHERE title = 'e2e note'")
 [ -n "$NOTE_ID" ] || fail "note was not stored"
+echo "   note: $NOTE_ID (label $LABEL_ID)"
 
 expect_status 200 -b "$JAR" -H 'Accept: application/json' "$BASE/api/notes/$NOTE_ID"
 expect_body '"title":"e2e note"'
@@ -172,6 +178,7 @@ ATTACHMENT_ID=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[
     || fail "could not parse the upload response"
 expect_status 200 -b "$JAR" "$BASE/media/$ATTACHMENT_ID"
 grep -qi '^content-type: image/png' "$HEADERS" || fail "media has the wrong content type"
+echo "   attachment: $ATTACHMENT_ID (image/png, owner only)"
 expect_status 401 "$BASE/media/$ATTACHMENT_ID"
 
 echo "== another account cannot see the first account's data"
@@ -230,5 +237,6 @@ echo "== container health"
 APP_ID=$(docker compose -p "$PROJECT" ps -q app)
 HEALTH=$(docker inspect --format '{{.State.Health.Status}}' "$APP_ID")
 [ "$HEALTH" = "healthy" ] || fail "app container is $HEALTH, not healthy"
+echo "   app container: $HEALTH"
 
 echo "e2e: all checks passed"
