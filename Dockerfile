@@ -16,21 +16,16 @@ RUN cargo build --release --locked
 
 FROM debian:bookworm-slim AS runtime
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates \
-    && rm -rf /var/lib/apt/lists/* \
-    && groupadd --system --gid 10001 keep \
-    && useradd --system --uid 10001 --gid keep --home-dir /app --no-create-home keep
+RUN mkdir -p /data/media && chown 10001:10001 /data/media
 
 WORKDIR /app
 
 COPY --from=builder /app/target/release/prefill-keep /usr/local/bin/prefill-keep
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=frontend /public/editor.js /app/public/editor.js
-COPY public/app.css public/favicon.svg /app/public/
+COPY --chown=10001:10001 public/app.css public/favicon.svg /app/public/
 
-RUN mkdir -p /data/media && chown -R keep:keep /app /data/media
-
-USER keep
+USER 10001:10001
 
 ENV HOST=0.0.0.0 \
     PORT=3000 \
