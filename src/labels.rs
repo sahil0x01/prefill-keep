@@ -5,7 +5,6 @@ use topcoat::{
     context::Cx,
     router::{
         content::Form,
-        error::{RouterErrorExt, not_found},
         path_param,
         response::Response,
         route,

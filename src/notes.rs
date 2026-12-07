@@ -10,7 +10,7 @@ use topcoat::{
     router::{
         StatusCode,
         content::Form,
-        error::{RouterErrorExt, not_found},
+        error::RouterErrorExt,
         page, parse_query_params, path_param,
         request::uri,
         response::Response,
@@ -404,7 +404,7 @@ struct SubmittedNote {
     next: String,
 }
 
-fn parse_submitted_note(cx: &Cx, pairs: &[(String, String)]) -> Result<SubmittedNote, String> {
+fn parse_submitted_note(pairs: &[(String, String)]) -> Result<SubmittedNote, String> {
     let title = content::clean_title(forms::first(pairs, "title").unwrap_or(""))
         .map_err(|error| error.to_string())?;
     let content = content::parse_and_validate(forms::first(pairs, "content_json").unwrap_or(""))
@@ -498,7 +498,7 @@ async fn insert_labels(
 #[route(POST "/notes")]
 pub async fn create_note(cx: &Cx, Form(pairs): Form<Vec<(String, String)>>) -> Result<Response> {
     let user = require_user(cx).await?;
-    let note = match parse_submitted_note(cx, &pairs) {
+    let note = match parse_submitted_note(&pairs) {
         Ok(note) => note,
         Err(message) => return action_error(cx, &message),
     };
@@ -531,7 +531,7 @@ pub async fn create_note(cx: &Cx, Form(pairs): Form<Vec<(String, String)>>) -> R
 pub async fn update_note(cx: &Cx, Form(pairs): Form<Vec<(String, String)>>) -> Result<Response> {
     let user = require_user(cx).await?;
     let id = *note_id(cx)?;
-    let note = match parse_submitted_note(cx, &pairs) {
+    let note = match parse_submitted_note(&pairs) {
         Ok(note) => note,
         Err(message) => return action_error(cx, &message),
     };
@@ -697,12 +697,11 @@ fn collect_attachment_ids(value: &Value) -> Vec<Uuid> {
     fn walk(value: &Value, ids: &mut Vec<Uuid>) {
         match value {
             Value::Object(map) => {
-                if let Some(src) = map.get("src").and_then(Value::as_str) {
-                    if let Some(id) = content::attachment_id_from_url(src) {
-                        if !ids.contains(&id) {
-                            ids.push(id);
-                        }
-                    }
+                if let Some(src) = map.get("src").and_then(Value::as_str)
+                    && let Some(id) = content::attachment_id_from_url(src)
+                    && !ids.contains(&id)
+                {
+                    ids.push(id);
                 }
                 for child in map.values() {
                     walk(child, ids);

@@ -5,7 +5,6 @@ use topcoat::{
         Body, BodyLimit, HeaderValue, StatusCode,
         header::{CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_TYPE, X_CONTENT_TYPE_OPTIONS},
         content::multipart::Multipart,
-        error::{RouterErrorExt, not_found},
         path_param,
         response::Response,
         route,
@@ -15,9 +14,9 @@ use uuid::Uuid;
 
 use crate::{
     auth::current_user,
-    http::{action_error, json_response, not_found_response, unauthorized_response},
+    http::{json_response, not_found_response, unauthorized_response},
     media::{clean_original_name, declared_type_matches, detect_image, object_key},
-    state::{config, db, state},
+    state::{db, state},
 };
 
 const MAX_UPLOAD_BYTES: usize = 8 * 1024 * 1024;
@@ -177,7 +176,3 @@ pub async fn serve(cx: &Cx) -> Result<Response> {
     Ok(response)
 }
 
-pub fn upload_limit_label() -> &'static str {
-    let _ = config;
-    "8 MB"
-}

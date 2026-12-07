@@ -40,7 +40,6 @@ pub struct User {
     pub id: Uuid,
     pub email: String,
     pub password_hash: String,
-    pub created_at: DateTime<Utc>,
 }
 
 #[derive(Debug, Clone, FromRow)]
@@ -48,7 +47,6 @@ struct SessionUser {
     id: Uuid,
     email: String,
     password_hash: String,
-    created_at: DateTime<Utc>,
 }
 
 impl From<SessionUser> for User {
@@ -57,7 +55,6 @@ impl From<SessionUser> for User {
             id: value.id,
             email: value.email,
             password_hash: value.password_hash,
-            created_at: value.created_at,
         }
     }
 }
@@ -153,7 +150,7 @@ pub async fn current_user(cx: &Cx) -> Result<Option<User>> {
         return Ok(None);
     };
     let user = sqlx::query_as::<_, SessionUser>(
-        "SELECT u.id, u.email, u.password_hash, u.created_at
+        "SELECT u.id, u.email, u.password_hash
          FROM sessions s
          JOIN users u ON u.id = s.user_id
          WHERE s.token_hash = $1 AND s.expires_at > now()",
@@ -444,7 +441,7 @@ async fn login_user(cx: &Cx, email: &str, password: &str) -> Result<User, AuthEr
     }
 
     let user = sqlx::query_as::<_, User>(
-        "SELECT id, email, password_hash, created_at FROM users WHERE email = $1",
+        "SELECT id, email, password_hash FROM users WHERE email = $1",
     )
     .bind(&email)
     .fetch_optional(db(cx))
@@ -507,7 +504,7 @@ async fn create_user(cx: &Cx, email: &str, password: &str) -> Result<User, AuthE
     let user = sqlx::query_as::<_, User>(
         "INSERT INTO users (email, password_hash)
          VALUES ($1, $2)
-         RETURNING id, email, password_hash, created_at",
+         RETURNING id, email, password_hash",
     )
     .bind(&email)
     .bind(password_hash)
@@ -673,7 +670,7 @@ pub async fn signup_page(cx: &Cx) -> Result<impl View> {
 #[route(POST "/signup")]
 pub async fn signup(cx: &Cx, Form(form): Form<SignUpForm>) -> Result<Response> {
     if form.password != form.confirm_password {
-        return Err(signup_error(&form.email, AuthError::PasswordMismatch).into());
+        return Err(signup_error(&form.email, AuthError::PasswordMismatch));
     }
     match create_user(cx, &form.email, &form.password).await {
         Ok(user) => {
@@ -749,10 +746,10 @@ pub async fn forgot(cx: &Cx, Form(form): Form<ForgotForm>) -> Result<Response> {
                     .fetch_optional(db(cx))
                     .await
                     .unwrap_or(None);
-            if let Some((user_id, email)) = user {
-                if let Err(error) = send_reset_email(cx, user_id, &email).await {
-                    tracing::error!(%error, "could not send password reset email");
-                }
+            if let Some((user_id, email)) = user
+                && let Err(error) = send_reset_email(cx, user_id, &email).await
+            {
+                tracing::error!(%error, "could not send password reset email");
             }
         }
     }
@@ -852,13 +849,13 @@ async fn valid_reset_token(cx: &Cx, token: &str) -> Result<bool> {
 #[route(POST "/reset-password")]
 pub async fn reset_password(cx: &Cx, Form(form): Form<ResetForm>) -> Result<Response> {
     if !valid_token_format(&form.token) {
-        return Err(reset_error(&form.token, "this reset link is invalid or has expired").into());
+        return Err(reset_error(&form.token, "this reset link is invalid or has expired"));
     }
     if form.password != form.confirm_password {
-        return Err(reset_error(&form.token, "those passwords do not match").into());
+        return Err(reset_error(&form.token, "those passwords do not match"));
     }
     if let Err(error) = validate_password(&form.password) {
-        return Err(reset_error(&form.token, other_message(&error)).into());
+        return Err(reset_error(&form.token, other_message(&error)));
     }
 
     let hash = sha256(form.token.as_bytes());
@@ -870,14 +867,14 @@ pub async fn reset_password(cx: &Cx, Form(form): Form<ResetForm>) -> Result<Resp
     .fetch_optional(db(cx))
     .await?;
     let Some((token_id, user_id)) = row else {
-        return Err(reset_error(&form.token, "this reset link is invalid or has expired").into());
+        return Err(reset_error(&form.token, "this reset link is invalid or has expired"));
     };
 
     let password_hash = match hash_password(&form.password).await {
         Ok(hash) => hash,
         Err(_) => {
             tracing::error!("password reset failed while hashing the new password");
-            return Err(reset_error(&form.token, "something went wrong. try again.").into());
+            return Err(reset_error(&form.token, "something went wrong. try again."));
         }
     };
 
@@ -892,7 +889,7 @@ pub async fn reset_password(cx: &Cx, Form(form): Form<ResetForm>) -> Result<Resp
     .await?;
     if consumed.is_none() {
         transaction.rollback().await?;
-        return Err(reset_error(&form.token, "this reset link is invalid or has expired").into());
+        return Err(reset_error(&form.token, "this reset link is invalid or has expired"));
     }
     sqlx::query("UPDATE users SET password_hash = $1, updated_at = now() WHERE id = $2")
         .bind(password_hash)

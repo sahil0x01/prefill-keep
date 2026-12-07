@@ -310,10 +310,11 @@ fn normalize_link(href: &str) -> Result<String, ContentError> {
         }
         return Ok(href.to_string());
     }
-    if let Some(address) = href.strip_prefix("mailto:") {
-        if !address.is_empty() && address.contains('@') {
-            return Ok(href.to_string());
-        }
+    if let Some(address) = href.strip_prefix("mailto:")
+        && !address.is_empty()
+        && address.contains('@')
+    {
+        return Ok(href.to_string());
     }
     Err(ContentError::Invalid(
         "links may only use http, https or mailto",

@@ -60,15 +60,9 @@ pub enum MailError {
     Transport(#[from] reqwest::Error),
     #[error("the sender address is invalid")]
     InvalidSender,
-    #[error("the email could not be encoded")]
-    Encoding,
 }
 
 impl Mailer {
-    pub fn is_log_driver(&self) -> bool {
-        matches!(self.config, MailConfig::Log)
-    }
-
     pub async fn send_password_reset(&self, to: &str, link: &str) -> Result<(), MailError> {
         let subject = "reset your keep password";
         let text = format!(
