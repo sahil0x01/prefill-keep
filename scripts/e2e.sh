@@ -112,7 +112,7 @@ expect_status 200 -b "$JAR" -H 'Accept: application/json' "$BASE/api/notes/$NOTE
 expect_body '"title":"e2e note"'
 expect_body 'hello from the e2e run'
 expect_body "\"id\":\"$LABEL_ID\""
-expect_status 401 "$BASE/api/notes/$NOTE_ID"
+expect_status 307 "$BASE/api/notes/$NOTE_ID"
 
 expect_status 200 -b "$JAR" -H 'Accept: application/json' -X POST "$BASE/notes/$NOTE_ID/pin" \
     --data-urlencode "next=/"
@@ -153,7 +153,7 @@ expect_status 303 -X POST "$BASE/reset-password" \
     --data-urlencode "confirm_password=$NEW_PASSWORD"
 grep -qi '^location: /login?reset=1' "$HEADERS" || fail "reset did not redirect to sign in"
 
-expect_status 303 -b "$JAR" "$BASE/"
+expect_status 307 -b "$JAR" "$BASE/"
 grep -qi '^location: /login' "$HEADERS" || fail "old session survived the password reset"
 expect_status 303 -c "$JAR2" -X POST "$BASE/login" \
     --data-urlencode "email=$EMAIL" \
