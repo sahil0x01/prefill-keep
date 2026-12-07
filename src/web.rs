@@ -110,21 +110,21 @@ async fn health(cx: &Cx) -> Result<Response> {
 }
 
 #[route(GET "/app.css")]
-async fn app_css(cx: &Cx) -> Result<Response> {
-    public_file(cx, "app.css", "text/css; charset=utf-8").await
+async fn app_css(_cx: &Cx) -> Result<Response> {
+    public_file("app.css", "text/css; charset=utf-8").await
 }
 
 #[route(GET "/favicon.svg")]
-async fn favicon(cx: &Cx) -> Result<Response> {
-    public_file(cx, "favicon.svg", "image/svg+xml").await
+async fn favicon(_cx: &Cx) -> Result<Response> {
+    public_file("favicon.svg", "image/svg+xml").await
 }
 
 #[route(GET "/editor.js")]
-async fn editor_js(cx: &Cx) -> Result<Response> {
-    public_file(cx, "editor.js", "text/javascript; charset=utf-8").await
+async fn editor_js(_cx: &Cx) -> Result<Response> {
+    public_file("editor.js", "text/javascript; charset=utf-8").await
 }
 
-async fn public_file(cx: &Cx, name: &'static str, content_type: &'static str) -> Result<Response> {
+async fn public_file(name: &'static str, content_type: &'static str) -> Result<Response> {
     let path = std::path::Path::new("public").join(name);
     let bytes = match tokio::fs::read(&path).await {
         Ok(bytes) => bytes,
@@ -146,6 +146,5 @@ async fn public_file(cx: &Cx, name: &'static str, content_type: &'static str) ->
         CACHE_CONTROL,
         HeaderValue::from_static("public, max-age=300"),
     );
-    let _ = cx;
     Ok(response)
 }
