@@ -110,17 +110,17 @@ async fn health(cx: &Cx) -> Result<Response> {
 }
 
 #[route(GET "/app.css")]
-async fn app_css(_cx: &Cx) -> Result<Response> {
+async fn app_css(cx: &Cx) -> Result<Response> {
     public_file("app.css", "text/css; charset=utf-8").await
 }
 
 #[route(GET "/favicon.svg")]
-async fn favicon(_cx: &Cx) -> Result<Response> {
+async fn favicon(cx: &Cx) -> Result<Response> {
     public_file("favicon.svg", "image/svg+xml").await
 }
 
 #[route(GET "/editor.js")]
-async fn editor_js(_cx: &Cx) -> Result<Response> {
+async fn editor_js(cx: &Cx) -> Result<Response> {
     public_file("editor.js", "text/javascript; charset=utf-8").await
 }
 
