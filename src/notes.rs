@@ -15,9 +15,9 @@ use topcoat::{
         query_param::parse_query_params,
         request::uri,
         response::Response,
-        route,
+        page, route,
     },
-    view::{View, page, view},
+    view::{View, view},
 };
 use uuid::Uuid;
 

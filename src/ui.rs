@@ -1,20 +1,12 @@
-use chrono::Utc;
 use topcoat::{
     Result,
     context::Cx,
-    router::{
-        Slot,
-        layout,
-        request::uri,
-    },
-    view::{View, class, component, layout, view},
+    router::{Slot, layout, request::uri},
+    view::{View, ViewExt, class, component, view},
 };
-use uuid::Uuid;
-
 use crate::{
-    auth::{current_path, current_user, require_user},
-    labels::NavLabel,
-    notes::{self, NoteCard, PageKind, SidebarData},
+    auth::{current_path, require_user},
+    notes::{self, NoteCard, PageKind},
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -110,7 +102,6 @@ pub async fn root_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
         path.as_str(),
         "/login" | "/signup" | "/forgot-password" | "/reset-password"
     );
-    let secure = crate::state::config(cx).secure_cookies;
     if auth_path {
         return Ok(view! {
             <!DOCTYPE html>
@@ -157,15 +148,13 @@ pub async fn root_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
                     </main>
                 </body>
             </html>
-        });
+        }.boxed());
     }
 
     let user = require_user(cx).await?;
     let sidebar = notes::sidebar_data(cx).await?;
     let next = current_path(cx);
     let active_label = notes::current_label_from_path(cx, sidebar);
-    let hsts = secure;
-    let _ = hsts;
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
@@ -199,7 +188,7 @@ pub async fn root_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
                         <nav class="sidebar-nav" aria-label="notes">
                             <a
                                 href="/"
-                                class=(class!("nav-item" if path == "/", "is-active" if path == "/"))
+                                class=(class!("nav-item", "is-active" if path == "/"))
                                 aria-current=(if path == "/" { "page" } else { "false" })
                             >
                                 icon(name: Icon::Notes)
@@ -208,7 +197,7 @@ pub async fn root_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
                             </a>
                             <a
                                 href="/archive"
-                                class=(class!("nav-item" if path == "/archive", "is-active" if path == "/archive"))
+                                class=(class!("nav-item", "is-active" if path == "/archive"))
                                 aria-current=(if path == "/archive" { "page" } else { "false" })
                             >
                                 icon(name: Icon::Archive)
@@ -217,7 +206,7 @@ pub async fn root_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
                             </a>
                             <a
                                 href="/trash"
-                                class=(class!("nav-item" if path == "/trash", "is-active" if path == "/trash"))
+                                class=(class!("nav-item", "is-active" if path == "/trash"))
                                 aria-current=(if path == "/trash" { "page" } else { "false" })
                             >
                                 icon(name: Icon::Trash)
@@ -239,7 +228,7 @@ pub async fn root_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
                                         let label_active = path == label_path;
                                         <a
                                             href=(label_path)
-                                            class=(class!("label-link" if label_active, "is-active" if label_active))
+                                            class=(class!("label-link", "is-active" if label_active))
                                             aria-current=(if label_active { "page" } else { "false" })
                                         >
                                             <span class="label-hash" aria-hidden="true">"#"</span>
@@ -430,7 +419,7 @@ pub async fn root_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
                 <div class="toast" id="app-toast" role="status" aria-live="polite" hidden=""></div>
             </body>
         </html>
-    })
+    }.boxed())
 }
 
 #[component]
@@ -506,7 +495,7 @@ pub async fn page_header(
 #[component]
 pub async fn notes_grid(cx: &Cx, notes: &[NoteCard], kind: PageKind, next: &str, q: &str) -> Result<impl View> {
     if notes.is_empty() {
-        return empty_state(cx, kind: kind, q: q, next: next).await;
+        return Ok(empty_state(cx, kind: kind, q: q, next: next).await?.boxed());
     }
     Ok(view! {
         <section class="notes-grid" aria-label="notes">
@@ -515,7 +504,7 @@ pub async fn notes_grid(cx: &Cx, notes: &[NoteCard], kind: PageKind, next: &str,
                 note_card(note: note, kind: kind, next: next)
             }
         </section>
-    })
+    }.boxed())
 }
 
 #[component]
@@ -604,11 +593,11 @@ async fn note_card(cx: &Cx, note: &NoteCard, kind: PageKind, next: &str) -> Resu
                     <form method="post" action=(pin_path) class="inline-form">
                         <input type="hidden" name="next" value=(next)>
                         <button
-                            class=(class!("pin-button" if note.pinned, "is-pinned" if note.pinned))
+                            class=(class!("pin-button", "is-pinned" if note.pinned))
                             type="submit"
                             title=(if note.pinned { "unpin note" } else { "pin note" })
                             aria-label=(if note.pinned { "unpin note" } else { "pin note" })
-                            aria-pressed=(note.pinned)
+                            aria-pressed=(if note.pinned { "true" } else { "false" })
                         >
                             icon(name: Icon::Pin)
                         </button>
@@ -714,28 +703,3 @@ impl NoteColorClass {
     }
 }
 
-pub fn current_year() -> i32 {
-    use chrono::Datelike;
-    Utc::now().year()
-}
-
-pub fn labels_json(labels: &[NavLabel]) -> String {
-    serde_json::to_string(
-        &labels
-            .iter()
-            .map(|label| serde_json::json!({"id": label.id, "name": label.name, "count": label.note_count}))
-            .collect::<Vec<_>>(),
-    )
-    .unwrap_or_else(|_| "[]".to_string())
-}
-
-pub fn label_checkboxes(labels: &[NavLabel], selected: Uuid) -> Vec<(Uuid, String, bool)> {
-    labels
-        .iter()
-        .map(|label| (label.id, label.name.clone(), label.id == selected))
-        .collect()
-}
-
-pub fn active_count(sidebar: &SidebarData) -> i64 {
-    sidebar.counts.active
-}

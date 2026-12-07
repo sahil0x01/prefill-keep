@@ -25,7 +25,7 @@ use topcoat::{
         rewrite,
     },
     session::{self, SessionTokenStore, Token, TokenStore, TokenStoreFuture},
-    view::{View, page, view},
+    view::{View, view},
 };
 use uuid::Uuid;
 
