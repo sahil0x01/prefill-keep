@@ -9,6 +9,7 @@ PORT="${E2E_PORT:-3100}"
 BASE="http://127.0.0.1:${PORT}"
 DB_PASSWORD="${E2E_POSTGRES_PASSWORD:-e2e-keep-pass-42}"
 EMAIL="e2e-$(date +%s)-$$@example.com"
+EMAIL_B="e2e-b-$(date +%s)-$$@example.com"
 USER_PASSWORD="correct horse battery staple"
 NEW_PASSWORD="a different horse battery staple"
 
@@ -18,6 +19,7 @@ BODY="$TMP/body"
 HEADERS="$TMP/headers"
 JAR="$TMP/cookies"
 JAR2="$TMP/cookies2"
+JAR_B="$TMP/cookies-b"
 
 cleanup() {
     rc=$?
@@ -131,6 +133,16 @@ expect_status 200 -b "$JAR" "$BASE/media/$ATTACHMENT_ID"
 grep -qi '^content-type: image/png' "$HEADERS" || fail "media has the wrong content type"
 expect_status 401 "$BASE/media/$ATTACHMENT_ID"
 
+echo "== another account cannot see the first account's data"
+expect_status 303 -c "$JAR_B" -X POST "$BASE/signup" \
+    --data-urlencode "email=$EMAIL_B" \
+    --data-urlencode "password=$USER_PASSWORD" \
+    --data-urlencode "confirm_password=$USER_PASSWORD"
+expect_status 404 -b "$JAR_B" -H 'Accept: application/json' "$BASE/api/notes/$NOTE_ID"
+expect_status 404 -b "$JAR_B" -H 'Accept: application/json' "$BASE/media/$ATTACHMENT_ID"
+expect_status 200 -b "$JAR_B" "$BASE/"
+if grep -q 'e2e note' "$BODY"; then fail "another account can see the note"; fi
+
 echo "== password reset"
 expect_status 303 -X POST "$BASE/forgot-password" --data-urlencode "email=$EMAIL"
 grep -qi '^location: /forgot-password?sent=1' "$HEADERS" || fail "forgot password did not redirect"
@@ -155,6 +167,17 @@ grep -qi '^location: /login?reset=1' "$HEADERS" || fail "reset did not redirect 
 
 expect_status 307 -b "$JAR" "$BASE/"
 grep -qi '^location: /login' "$HEADERS" || fail "old session survived the password reset"
+# A wrong password must not 500 on the rate-limit path.
+expect_status 200 -X POST "$BASE/login" \
+    --data-urlencode "email=$EMAIL" \
+    --data-urlencode "password=definitely the wrong password"
+expect_body "the email or password is not correct"
+# The reset token is single-use.
+expect_status 200 -X POST "$BASE/reset-password" \
+    --data-urlencode "token=$TOKEN" \
+    --data-urlencode "password=$NEW_PASSWORD" \
+    --data-urlencode "confirm_password=$NEW_PASSWORD"
+expect_body "this reset link is invalid"
 expect_status 303 -c "$JAR2" -X POST "$BASE/login" \
     --data-urlencode "email=$EMAIL" \
     --data-urlencode "password=$NEW_PASSWORD"
