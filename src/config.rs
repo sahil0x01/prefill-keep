@@ -11,7 +11,6 @@ pub struct Config {
     pub secure_cookies: bool,
     pub mail: MailConfig,
     pub media: MediaConfig,
-    pub max_upload_bytes: usize,
 }
 
 #[derive(Clone)]
@@ -102,16 +101,6 @@ impl Config {
         };
 
         let media = media_config_from_env()?;
-        let max_upload_bytes = env::var("MAX_UPLOAD_BYTES")
-            .unwrap_or_else(|_| (8 * 1024 * 1024).to_string())
-            .parse::<usize>()
-            .map_err(|error| ConfigError::Invalid("MAX_UPLOAD_BYTES", error.to_string()))?;
-        if !(1024..=50 * 1024 * 1024).contains(&max_upload_bytes) {
-            return Err(ConfigError::Invalid(
-                "MAX_UPLOAD_BYTES",
-                "must be between 1024 and 52428800".into(),
-            ));
-        }
 
         Ok(Self {
             database_url,
@@ -121,7 +110,6 @@ impl Config {
             secure_cookies,
             mail,
             media,
-            max_upload_bytes,
         })
     }
 

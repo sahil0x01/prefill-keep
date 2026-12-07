@@ -59,6 +59,17 @@ pub fn action_error(cx: &Cx, message: &str) -> Result<Response> {
     }
 }
 
+pub fn unauthorized_response(cx: &Cx) -> Result<Response> {
+    if accepts_json(cx) {
+        json_response(
+            StatusCode::UNAUTHORIZED,
+            serde_json::json!({ "error": "sign in to continue" }),
+        )
+    } else {
+        Ok((StatusCode::UNAUTHORIZED, "sign in to continue").into_response(cx)?)
+    }
+}
+
 pub fn not_found_response(cx: &Cx) -> Result<Response> {
     if accepts_json(cx) {
         json_response(
